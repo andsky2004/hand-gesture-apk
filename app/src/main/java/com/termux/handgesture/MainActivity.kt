@@ -2,4 +2,113 @@ package com.termux.handgesture
 
 import android.Manifest
 import android.content.Intent
-i¥µÁ½ÉĞ…¹‘É½¥¹½¹Ñ•¹Ğ¹Á´¹A…­…•5…¹…•È)¥µÁ½ÉĞ…¹‘É½¥¹É…Á¡¥Ì¹½±½È)¥µÁ½ÉĞ…¹‘É½¥¹½Ì¹	Õ¹‘±”)¥µÁ½ÉĞ…¹‘É½¥¹ÁÉ½Ù¥‘•È¹M•ÑÑ¥¹Ì)¥µÁ½ÉĞ…¹‘É½¥¹Ù¥•Ü¹É…Ù¥Ñä)¥µÁ½ÉĞ…¹‘É½¥¹İ¥‘•Ğ¹	ÕÑÑ½¸)¥µÁ½ÉĞ…¹‘É½¥¹İ¥‘•Ğ¹1¥¹•…É1…å½ÕĞ)¥µÁ½ÉĞ…¹‘É½¥¹İ¥‘•Ğ¹Q•áÑY¥•Ü)¥µÁ½ÉĞ…¹‘É½¥¹İ¥‘•Ğ¹Q½…ÍĞ)¥µÁ½ÉĞ…¹‘É½¥‘à¹…ÁÁ½µÁ…Ğ¹…ÁÀ¹ÁÁ½µÁ…ÑÑ¥Ù¥Ñä)¥µÁ½ÉĞ…¹‘É½¥‘à¹½É”¹…ÁÀ¹Ñ¥Ù¥Ñå½µÁ…Ğ)¥µÁ½ÉĞ…¹‘É½¥‘à¹½É”¹½¹Ñ•¹Ğ¹½¹Ñ•áÑ½µÁ…Ğ()±…ÍÌ5…¥¹Ñ¥Ù¥Ñä€èÁÁ½µÁ…ÑÑ¥Ù¥Ñä ¤ì((€€€ÁÉ¥Ù…Ñ”±…Ñ•¥¹¥ĞÙ…ÈÍÑ…ÑÕÍQ•áĞèQ•áÑY¥•Ü(€€€ÁÉ¥Ù…Ñ”±…Ñ•¥¹¥ĞÙ…ÈÑ½±•	Ñ¸è	ÕÑÑ½¸((€€€½Ù•ÉÉ¥‘”™Õ¸½¹É•…Ñ”¡Í…Ù•‘%¹ÍÑ…¹•MÑ…Ñ”è	Õ¹‘±”ü¤ì(€€€€€€€ÍÕÁ•È¹½¹É•…Ñ”¡Í…Ù•‘%¹ÍÑ…¹•MÑ…Ñ”¤((€€€€€€€Ù…°±…å½ÕĞ€ô1¥¹•…É1…å½ÕĞ¡Ñ¡¥Ì¤¹…ÁÁ±äì(€€€€€€€€€€€½É¥•¹Ñ…Ñ¥½¸€ô1¥¹•…É1…å½ÕĞ¹YIQ%0(€€€€€€€€€€€É…Ù¥Ñä€ôÉ…Ù¥Ñä¹9QH(€€€€€€€€€€€Í•ÑA…‘‘¥¹œ Ğà°€Ğà°€Ğà°€Ğà¤(€€€€€€€€€€€Í•Ñ	…­É½Õ¹‘½±½È¡½±½È¹Á…ÉÍ•½±½È ˆŒÁÄÜÉˆ¤¤(€€€€€€€ô((€€€€€€€Ù…°Ñ¥Ñ±”€ôQ•áÑY¥•Ü¡Ñ¡¥Ì¤¹…ÁÁ±äì(€€€€€€€€€€€Ñ•áĞ€ô€‰A•µ¥¹‘…¤Q…¹…¸$ˆ(€€€€€€€€€€€Ñ•áÑM¥é”€ô€ÈÑ˜(€€€€€€€€€€€Í•ÑQ•áÑ½±½È¡½±½È¹Á…ÉÍ•½±½È ˆŒÌá	àˆ¤¤(€€€€€€€€€€€É…Ù¥Ñä€ôÉ…Ù¥Ñä¹9QH(€€€€€€€ô((€€€€€€€ÍÑ…ÑÕÍQ•áĞ€ôQ•áÑY¥•Ü¡Ñ¡¥Ì¤¹…ÁÁ±äì(€€€€€€€€€€€Ñ•áĞ€ô€‰MÑ…ÑÕÌè9=9-Q%ˆ(€€€€€€€€€€€Ñ•áÑM¥é”€ô€ÄÙ˜(€€€€€€€€€€€Í•ÑQ•áÑ½±½È¡½±½È¹Á…ÉÍ•½±½È ˆŒäÑÍàˆ¤¤(€€€€€€€€€€€É…Ù¥Ñä€ôÉ…Ù¥Ñä¹9QH(€€€€€€€€€€€Í•ÑA…‘‘¥¹œ À°€ÈĞ°€À°€ÌÈ¤(€€€€€€€ô((€€€€€€€Ù…°Õ¥‘•Q•áĞ€ôQ•áÑY¥•Ü¡Ñ¡¥Ì¤¹…ÁÁ±äì(€€€€€€€€€€€Ñ•áĞ€ô€‰A…¹‘Õ…¸•É…­…¸)…É¤éq»Šˆ€Ä)…É¤€¡Q•±•¹©Õ¬¤€èMÉ½±°Q¥­Q½¬	…İ…¡q»Šˆ€È)…É¤€èMÉ½±°Ñ…Íq»Šˆ€Ô)…É¤Q•É‰Õ­„€è-±¥¬€¼A…ÕÍ”1…å…Èˆ(€€€€€€€€€€€Ñ•áÑM¥é”€ô€ÄÑ˜(€€€€€€€€€€€Í•ÑQ•áÑ½±½È¡½±½È¹]!%Q¤(€€€€€€€€€€€Í•ÑA…‘‘¥¹œ ÈĞ°€ÈĞ°€ÈĞ°€ĞÀ¤(€€€€€€€€€€€Í•Ñ	…­É½Õ¹‘½±½È¡½±½È¹Á…ÉÍ•½±½È ˆŒÅÈäÍˆ¤¤(€€€€€€€ô((€€€€€€€Ù…°…	Ñ¸€ô	ÕÑÑ½¸¡Ñ¡¥Ì¤¹…ÁÁ±äì(€€€€€€€€€€€Ñ•áĞ€ô€ˆÄ¸­Ñ¥™­…¸%é¥¸­Í•Í¥‰¥±¥Ñ…Ìˆ(€€€€€€€€€€€Í•Ñ=¹±¥­1¥ÍÑ•¹•Èì(€€€€€€€€€€€€€€€ÍÑ…ÉÑÑ¥Ù¥Ñä¡%¹Ñ•¹Ğ¡M•ÑÑ¥¹Ì¹Q%=9}MM%	%1%Qe}MQQ%9L¤¤(€€€€€€€€€€€ô(€€€€€€€ô((€€€€€€€Ñ½±•	Ñ¸€ô	ÕÑÑ½¸¡Ñ¡¥Ì¤¹…ÁÁ±äì(€€€€€€€€€€€Ñ•áĞ€ô€ˆÈ¸-Q%-8A5%9$ˆ(€€€€€€€€€€€Í•Ñ	…­É½Õ¹‘½±½È¡½±½È¹Á…ÉÍ•½±½È ˆŒÄÙÌÑˆ¤¤(€€€€€€€€€€€Í•ÑQ•áÑ½±½È¡½±½È¹]!%Q¤(€€€€€€€€€€€Í•Ñ=¹±¥­1¥ÍÑ•¹•Èì(€€€€€€€€€€€€€€€Ñ½±•M…¹¹•È ¤(€€€€€€€€€€€ô(€€€€€€€ô((€€€€€€€±…å½ÕĞ¹…‘‘Y¥•Ü¡Ñ¥Ñ±”¤(€€€€€€€±…å½ÕĞ¹…‘‘Y¥•Ü¡ÍÑ…ÑÕÍQ•áĞ¤(€€€€€€€±…å½ÕĞ¹…‘‘Y¥•Ü¡Õ¥‘•Q•áĞ¤(€€€€€€€±…å½ÕĞ¹…‘‘Y¥•Ü¡…	Ñ¸¤(€€€€€€€±…å½ÕĞ¹…‘‘Y¥•Ü¡Ñ½±•	Ñ¸¤(€€€€€€€Í•Ñ½¹Ñ•¹ÑY¥•Ü¡±…å½ÕĞ¤((€€€€€€€¥˜€¡½¹Ñ•áÑ½µÁ…Ğ¹¡•­M•±™A•Éµ¥ÍÍ¥½¸¡Ñ¡¥Ì°5…¹¥™•ÍĞ¹Á•Éµ¥ÍÍ¥½¸¹5I¤€„ôA…­…•5…¹…•È¹AI5%MM%=9}I9Q¤ì(€€€€€€€€€€€Ñ¥Ù¥Ñå½µÁ…Ğ¹É•ÅÕ•ÍÑA•Éµ¥ÍÍ¥½¹Ì¡Ñ¡¥Ì°…ÉÉ…å=˜¡5…¹¥™•ÍĞ¹Á•Éµ¥ÍÍ¥½¸¹5I¤°€ÄÀÀ¤(€€€€€€€ô(€€€ô((€€€½Ù•ÉÉ¥‘”™Õ¸½¹I•ÍÕµ” ¤ì(€€€€€€€ÍÕÁ•È¹½¹I•ÍÕµ” ¤(€€€€€€€ÕÁ‘…Ñ•U$ ¤(€€€ô((€€€ÁÉ¥Ù…Ñ”™Õ¸Ñ½±•M…¹¹•È ¤ì(€€€€€€€¥˜€¡!…¹‘QÉ…­¥¹M•ÉÙ¥”¹¥ÍIÕ¹¹¥¹œ¤ì(€€€€€€€€€€€ÍÑ½ÁM•ÉÙ¥”¡%¹Ñ•¹Ğ¡Ñ¡¥Ì°!…¹‘QÉ…­¥¹M•ÉÙ¥”èé±…ÍÌ¹©…Ù„¤¤(€€€€€€€€€€€Q½…ÍĞ¹µ…­•Q•áĞ¡Ñ¡¥Ì°€‰A•µ¥¹‘…¤¥¹½¹…­Ñ¥™­…¸ˆ°Q½…ÍĞ¹19Q!}M!=IP¤¹Í¡½Ü ¤(€€€€€€€ô•±Í”ì(€€€€€€€€€€€¥˜€¡•ÍÑÕÉ••ÍÍ¥‰¥±¥ÑåM•ÉÙ¥”¹¥¹ÍÑ…¹”€ôô¹Õ±°¤ì(€€€€€€€€€€€€€€€Q½…ÍĞ¹µ…­•Q•áĞ¡Ñ¡¥Ì°€‰­Ñ¥™­…¸‘Õ±Ô%é¥¸­Í•Í¥‰¥±¥Ñ…Ì‘¤Ñ½µ‰½°…Ñ…Ì„ˆ°Q½…ÍĞ¹19Q!}1=9¤¹Í¡½Ü ¤(€€€€€€€€€€€€€€€É•ÑÕÉ¸(€€€€€€€€€€€ô(€€€€€€€€€€€Ù…°¥¹Ñ•¹Ğ€ô%¹Ñ•¹Ğ¡Ñ¡¥Ì°!…¹‘QÉ…­¥¹M•ÉÙ¥”èé±…ÍÌ¹©…Ù„¤(€€€€€€€€€€€½¹Ñ•áÑ½µÁ…Ğ¹ÍÑ…ÉÑ½É•É½Õ¹‘M•ÉÙ¥”¡Ñ¡¥Ì°¥¹Ñ•¹Ğ¤(€€€€€€€€€€€Q½…ÍĞ¹µ…­•Q•áĞ¡Ñ¡¥Ì°€‰A•µ¥¹‘…¤­Ñ¥˜„M¥±…­…¸‰Õ­„Q¥­Q½¬¸ˆ°Q½…ÍĞ¹19Q!}M!=IP¤¹Í¡½Ü ¤(€€€€€€€ô(€€€€€€€Ñ½±•	Ñ¸¹Á½ÍÑ•±…å•¡ìÕÁ‘…Ñ•U$ ¤ô°€ÌÀÀ¤(€€€ô((€€€ÁÉ¥Ù…Ñ”™Õ¸ÕÁ‘…Ñ•U$ ¤ì(€€€€€€€¥˜€¡!…¹‘QÉ…­¥¹M•ÉÙ¥”¹¥ÍIÕ¹¹¥¹œ¤ì(€€€€€€€€€€€ÍÑ…ÑÕÍQ•áĞ¹Ñ•áĞ€ô€‰MÑ…ÑÕÌè-Q%€¡	•É©…±…¸‘¤1…Ñ…È	•±…­…¹œ¤ˆ(€€€€€€€€€€€ÍÑ…ÑÕÍQ•áĞ¹Í•ÑQ•áÑ½±½È¡½±½È¹Á…ÉÍ•½±½È ˆŒÑàÀˆ¤¤(€€€€€€€€€€€Ñ½±•	Ñ¸¹Ñ•áĞ€ô€‰9=9-Q%-8A5%9$ˆ(€€€€€€€€€€€Ñ½±•	Ñ¸¹Í•Ñ	…­É½Õ¹‘½±½È¡½±½È¹Á…ÉÍ•½±½È ˆÈØÈØˆ¤¤(€€€€€€€ô•±Í”ì(€€€€€€€€€€€ÍÑ…ÑÕÍQ•áĞ¹Ñ•áĞ€ô€‰MÑ…ÑÕÌè9=9-Q%ˆ(€€€€€€€€€€€ÍÑ…ÑÕÍQ•áĞ¹Í•ÑQ•áÑ½±½È¡½±½È¹Á…ÉÍ•½±½È ˆŒäÑÍàˆ¤¤(€€€€€€€€€€€Ñ½±•	Ñ¸¹Ñ•áĞ€ô€ˆÈ¸-Q%-8A5%9$ˆ(€€€€€€€€€€€Ñ½±•	Ñ¸¹Í•Ñ	…­É½Õ¹‘½±½È¡½±½È¹Á…ÉÍ•½±½È ˆŒÄÙÌÑˆ¤¤(€€€€€€€ô(€€€ô)ô(
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var statusText: TextView
+    private lateinit var toggleBtn: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(48, 48, 48, 48)
+            setBackgroundColor(Color.parseColor("#0F172A"))
+        }
+
+        val title = TextView(this).apply {
+            text = "Pemindai Tangan AI"
+            textSize = 24f
+            setTextColor(Color.parseColor("#38BDF8"))
+            gravity = Gravity.CENTER
+        }
+
+        statusText = TextView(this).apply {
+            text = "Status: NONAKTIF"
+            textSize = 16f
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 32)
+        }
+
+        val guideText = TextView(this).apply {
+            text = "1 Jari: Scroll Bawah\n2 Jari: Scroll Atas\n5 Jari: Klik Layar"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(24, 24, 24, 40)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+        }
+        val accBtn = Button(this).apply {
+            text = "1. Aktifkan Izin Aksesibilitas"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+
+        toggleBtn = Button(this).apply {
+            text = "2. AKTIFKAN PEMINDAI"
+            setBackgroundColor(Color.parseColor("#16A34A"))
+            setTextColor(Color.WHITE)
+            setOnClickListener { toggleScanner() }
+        }
+
+        layout.addView(title)
+        layout.addView(statusText)
+        layout.addView(guideText)
+        layout.addView(accBtn)
+        layout.addView(toggleBtn)
+        setContentView(layout)
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), 100)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateUI()
+    }
+
+    private fun toggleScanner() {
+        if (HandTrackingService.isRunning) {
+            stopService(Intent(this, HandTrackingService::class.java))
+            Toast.makeText(this, "Pemindai Dinonaktifkan", Toast.LENGTH_SHORT).show()
+        } else {
+            if (GestureAccessibilityService.instance == null) {
+                Toast.makeText(this, "Aktifkan dulu Izin Aksesibilitas!", Toast.LENGTH_LONG).show()
+                return
+            }
+            ContextCompat.startForegroundService(this, Intent(this, HandTrackingService::class.java))
+            Toast.makeText(this, "Pemindai Aktif! Buka TikTok.", Toast.LENGTH_SHORT).show()
+        }
+        toggleBtn.postDelayed({ updateUI() }, 300)
+    }
+
+    private fun updateUI() {
+        if (HandTrackingService.isRunning) {
+            statusText.text = "Status: AKTIF"
+            statusText.setTextColor(Color.parseColor("#4ADE80"))
+            toggleBtn.text = "NONAKTIFKAN PEMINDAI"
+            toggleBtn.setBackgroundColor(Color.parseColor("#DC2626"))
+        } else {
+            statusText.text = "Status: NONAKTIF"
+            statusText.setTextColor(Color.parseColor("#94A3B8"))
+            toggleBtn.text = "2. AKTIFKAN PEMINDAI"
+            toggleBtn.setBackgroundColor(Color.parseColor("#16A34A"))
+        }
+    }
+}
