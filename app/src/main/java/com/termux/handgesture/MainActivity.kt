@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -42,26 +43,42 @@ class MainActivity : AppCompatActivity() {
             textSize = 16f
             setTextColor(Color.parseColor("#94A3B8"))
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 32)
+            setPadding(0, 20, 0, 24)
         }
 
         val guideText = TextView(this).apply {
-            text = "1 Jari: Scroll Bawah\n2 Jari: Scroll Atas\n5 Jari: Klik Layar"
+            text = "Panduan Gestur:\n" +
+                   "• Cubit Buka : Gerakkan Kursor\n" +
+                   "• Cubit Tutup : Klik di Kursor\n" +
+                   "• 1 Jari : Scroll Bawah\n" +
+                   "• 2 Jari : Scroll Atas\n" +
+                   "• 3 Jari : Tombol Back"
             textSize = 14f
             setTextColor(Color.WHITE)
-            setPadding(24, 24, 24, 40)
+            setPadding(24, 24, 24, 32)
             setBackgroundColor(Color.parseColor("#1E293B"))
         }
 
+        val overlayBtn = Button(this).apply {
+            text = "1. Izin Kursor Melayang (Overlay)"
+            setOnClickListener {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            }
+        }
+
         val accBtn = Button(this).apply {
-            text = "1. Aktifkan Izin Aksesibilitas"
+            text = "2. Aktifkan Izin Aksesibilitas"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
         }
 
         toggleBtn = Button(this).apply {
-            text = "2. AKTIFKAN PEMINDAI"
+            text = "3. AKTIFKAN PEMINDAI"
             setBackgroundColor(Color.parseColor("#16A34A"))
             setTextColor(Color.WHITE)
             setOnClickListener { toggleScanner() }
@@ -70,6 +87,7 @@ class MainActivity : AppCompatActivity() {
         layout.addView(title)
         layout.addView(statusText)
         layout.addView(guideText)
+        layout.addView(overlayBtn)
         layout.addView(accBtn)
         layout.addView(toggleBtn)
         setContentView(layout)
@@ -89,12 +107,16 @@ class MainActivity : AppCompatActivity() {
             stopService(Intent(this, HandTrackingService::class.java))
             Toast.makeText(this, "Pemindai Dinonaktifkan", Toast.LENGTH_SHORT).show()
         } else {
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Aktifkan dulu Izin Kursor Melayang!", Toast.LENGTH_LONG).show()
+                return
+            }
             if (GestureAccessibilityService.instance == null) {
                 Toast.makeText(this, "Aktifkan dulu Izin Aksesibilitas!", Toast.LENGTH_LONG).show()
                 return
             }
             ContextCompat.startForegroundService(this, Intent(this, HandTrackingService::class.java))
-            Toast.makeText(this, "Pemindai Aktif! Buka TikTok.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Pemindai Aktif!", Toast.LENGTH_SHORT).show()
         }
         toggleBtn.postDelayed({ updateUI() }, 300)
     }
@@ -108,7 +130,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             statusText.text = "Status: NONAKTIF"
             statusText.setTextColor(Color.parseColor("#94A3B8"))
-            toggleBtn.text = "2. AKTIFKAN PEMINDAI"
+            toggleBtn.text = "3. AKTIFKAN PEMINDAI"
             toggleBtn.setBackgroundColor(Color.parseColor("#16A34A"))
         }
     }
