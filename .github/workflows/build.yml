@@ -18,10 +18,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.4'
-      - name: Download MediaPipe Hand Model
+      - name: Download MediaPipe Models
         run: |
           mkdir -p app/src/main/assets
           curl -L https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o app/src/main/assets/hand_landmarker.task
+          curl -L https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task -o app/src/main/assets/face_landmarker.task
       - name: Build Debug APK
         run: gradle assembleDebug
       - name: Upload APK
