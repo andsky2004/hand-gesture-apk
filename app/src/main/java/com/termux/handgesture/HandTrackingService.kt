@@ -33,6 +33,7 @@ import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import java.util.concurrent.Executors
 import kotlin.math.hypot
@@ -45,21 +46,26 @@ class HandTrackingService : Service(), LifecycleOwner {
 
     private lateinit var lifecycleRegistry: LifecycleRegistry
     private var handLandmarker: HandLandmarker? = null
+    private var faceLandmarker: FaceLandmarker? = null
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var windowManager: WindowManager? = null
-    private var cursorView: View? = null
-    private var cursorParams: WindowManager.LayoutParams? = null
+    private var gazeDotView: View? = null
+    private var gazeDotParams: WindowManager.LayoutParams? = null
     private var debugBadge: TextView? = null
 
     private var screenWidth = 1080
     private var screenHeight = 2400
-    private var cursorX = 540f
-    private var cursorY = 1200f
-    private var hasInitializedCursor = false
+    private var gazeX = 540f
+    private var gazeY = 1200f
+    private var hasInitializedGaze = false
 
-    private var wasPinchOpen = false
+    // State pelacakan kedipan mata untuk klik
+    private var blinkStartTime = 0L
+    private var hasClickedThisBlink = false
+
+    // State navigasi tangan (1, 2, 3 jari)
     private var navGestureBuffer = ""
     private var navGestureFrames = 0
     private var lastActionTime = 0L
@@ -74,12 +80,12 @@ class HandTrackingService : Service(), LifecycleOwner {
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
 
         updateScreenMetrics()
-        cursorX = screenWidth / 2f
-        cursorY = screenHeight / 2f
+        gazeX = screenWidth / 2f
+        gazeY = screenHeight / 2f
 
         setupOverlays()
         startForegroundNotification()
-        setupHandLandmarker()
+        setupLandmarkers()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -89,7 +95,6 @@ class HandTrackingService : Service(), LifecycleOwner {
         return START_STICKY
     }
 
-    // Membaca ukuran & orientasi layar secara dinamis (Portrait maupun Landscape)
     private fun updateScreenMetrics() {
         val metrics = resources.displayMetrics
         screenWidth = metrics.widthPixels
@@ -138,16 +143,17 @@ class HandTrackingService : Service(), LifecycleOwner {
         }
         windowManager?.addView(debugBadge, badgeParams)
 
-        val size = 48
-        cursorView = View(this).apply {
+        // Titik bidik mata (Eye-Gaze Target Ring)
+        val size = 36
+        gazeDotView = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#DD38BDF8"))
-                setStroke(4, Color.WHITE)
+                setColor(Color.parseColor("#5538BDF8"))
+                setStroke(4, Color.parseColor("#38BDF8"))
             }
             visibility = View.GONE
         }
-        cursorParams = WindowManager.LayoutParams(
+        gazeDotParams = WindowManager.LayoutParams(
             size,
             size,
             overlayType,
@@ -157,10 +163,10 @@ class HandTrackingService : Service(), LifecycleOwner {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = cursorX.toInt()
-            y = cursorY.toInt()
+            x = gazeX.toInt()
+            y = gazeY.toInt()
         }
-        windowManager?.addView(cursorView, cursorParams)
+        windowManager?.addView(gazeDotView, gazeDotParams)
     }
 
     private fun updateBadge(msg: String) {
@@ -174,14 +180,14 @@ class HandTrackingService : Service(), LifecycleOwner {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "Pemindai Tangan AI",
+                "Pemindai Tangan & Mata AI",
                 NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
         val notification: Notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Pemindai Tangan AI Aktif")
-            .setContentText("Cubit: Kursor/Klik | 1 Jari: Bawah | 2 Jari: Atas | 3 Jari: Back")
+            .setContentTitle("Pemindai Tangan & Mata Aktif")
+            .setContentText("Mata: Pilih & Kedip Klik | 1-3 Jari: Scroll & Back")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .build()
         startForeground(1, notification)
@@ -203,106 +209,43 @@ class HandTrackingService : Service(), LifecycleOwner {
         return tipToWrist > pipToWrist * 1.12f && tipToWrist > mcpToWrist * 1.35f
     }
 
-    private fun mapToScreen(normVal: Float, maxPixels: Int): Float {
-        val minBound = 0.26f
-        val maxBound = 0.74f
-        val clamped = normVal.coerceIn(minBound, maxBound)
-        val normalized = (clamped - minBound) / (maxBound - minBound)
-        return normalized * maxPixels
-    }
-
-    private fun setupHandLandmarker() {
+    private fun setupLandmarkers() {
         try {
-            val baseOptions = BaseOptions.builder()
-                .setModelAssetPath("hand_landmarker.task")
-                .build()
-            val options = HandLandmarker.HandLandmarkerOptions.builder()
-                .setBaseOptions(baseOptions)
+            // 1. Setup Hand Landmarker (Hanya untuk 1, 2, 3 Jari Navigasi)
+            val handOptions = HandLandmarker.HandLandmarkerOptions.builder()
+                .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
                 .setRunningMode(RunningMode.LIVE_STREAM)
                 .setNumHands(1)
                 .setMinHandDetectionConfidence(0.55f)
                 .setMinHandPresenceConfidence(0.55f)
                 .setMinTrackingConfidence(0.55f)
                 .setResultListener { result, _ ->
-                    // Selalu perbarui dimensi layar agar langsung adaptif saat HP diputar menyamping
-                    updateScreenMetrics()
-
                     if (result.landmarks().isEmpty()) {
-                        updateBadge("AI: Arahkan tangan ke kamera")
-                        hideCursor()
-                        wasPinchOpen = false
-                        hasInitializedCursor = false
                         navGestureFrames = 0
                         return@setResultListener
                     }
 
                     val lm = result.landmarks()[0]
                     val wrist = lm[0]
-                    val palmSize = dist(wrist, lm[9]).coerceAtLeast(0.05f)
 
                     val indexOpen = isFingerExtended(wrist, lm[5], lm[6], lm[8])
                     val middleOpen = isFingerExtended(wrist, lm[9], lm[10], lm[12])
                     val ringOpen = isFingerExtended(wrist, lm[13], lm[14], lm[16])
                     val pinkyOpen = isFingerExtended(wrist, lm[17], lm[18], lm[20])
 
-                    val pinchRatio = dist(lm[4], lm[8]) / palmSize
-                    val thumbExtended = dist(lm[4], lm[5]) / palmSize > 0.45f
-
                     val now = System.currentTimeMillis()
                     val acc = GestureAccessibilityService.instance
-                    val threeFingersClosed = !middleOpen && !ringOpen && !pinkyOpen
-
-                    if (threeFingersClosed && indexOpen && (thumbExtended || wasPinchOpen)) {
-                        navGestureFrames = 0
-
-                        val midX = (lm[4].x() + lm[8].x()) * 0.5f
-                        val midY = (lm[4].y() + lm[8].y()) * 0.5f
-
-                        val targetX = mapToScreen(1f - midX, screenWidth)
-                        val targetY = mapToScreen(midY, screenHeight)
-
-                        if (!hasInitializedCursor) {
-                            cursorX = targetX
-                            cursorY = targetY
-                            hasInitializedCursor = true
-                        } else if (pinchRatio >= 0.56f) {
-                            val moveDelta = hypot((targetX - cursorX).toDouble(), (targetY - cursorY).toDouble()).toFloat()
-                            val alpha = (moveDelta / 120f).coerceIn(0.38f, 0.85f)
-                            cursorX += (targetX - cursorX) * alpha
-                            cursorY += (targetY - cursorY) * alpha
-                        }
-
-                        if (pinchRatio > 0.52f) {
-                            wasPinchOpen = true
-                            showAndMoveCursor(cursorX, cursorY, isClicking = false)
-                            updateBadge("AI: Kursor (${cursorX.toInt()}, ${cursorY.toInt()})")
-                        } else if (wasPinchOpen && pinchRatio <= 0.40f) {
-                            wasPinchOpen = false
-                            showAndMoveCursor(cursorX, cursorY, isClicking = true)
-                            if (now - lastActionTime > 400L) {
-                                lastActionTime = now
-                                updateBadge("AI: KLIK!")
-                                acc?.tapAt(cursorX, cursorY)
-                            }
-                        }
-                        return@setResultListener
-                    } else {
-                        wasPinchOpen = false
-                        hasInitializedCursor = false
-                        hideCursor()
-                    }
 
                     val detectedGesture = when {
                         indexOpen && middleOpen && ringOpen && !pinkyOpen -> "BACK"
                         indexOpen && middleOpen && !ringOpen && !pinkyOpen -> "UP"
-                        indexOpen && !middleOpen && !ringOpen && !pinkyOpen && !thumbExtended -> "DOWN"
+                        indexOpen && !middleOpen && !ringOpen && !pinkyOpen -> "DOWN"
                         else -> ""
                     }
 
                     if (detectedGesture.isEmpty()) {
                         navGestureBuffer = ""
                         navGestureFrames = 0
-                        updateBadge("AI: Tangan siap")
                         return@setResultListener
                     }
 
@@ -318,46 +261,134 @@ class HandTrackingService : Service(), LifecycleOwner {
                         navGestureFrames = 0
                         when (detectedGesture) {
                             "BACK" -> {
-                                updateBadge("AI: 3 Jari -> BACK")
+                                updateBadge("Tangan: 3 Jari -> BACK")
                                 acc?.performBack()
                             }
                             "UP" -> {
-                                updateBadge("AI: 2 Jari -> SCROLL ATAS")
+                                updateBadge("Tangan: 2 Jari -> SCROLL ATAS")
                                 acc?.scrollUp()
                             }
                             "DOWN" -> {
-                                updateBadge("AI: 1 Jari -> SCROLL BAWAH")
+                                updateBadge("Tangan: 1 Jari -> SCROLL BAWAH")
                                 acc?.scrollDown()
                             }
                         }
                     }
                 }
                 .build()
-            handLandmarker = HandLandmarker.createFromOptions(this, options)
+            handLandmarker = HandLandmarker.createFromOptions(this, handOptions)
+
+            // 2. Setup Face Landmarker (Pelacakan Mata & Wajah + Kedipan Klik)
+            val faceOptions = FaceLandmarker.FaceLandmarkerOptions.builder()
+                .setBaseOptions(BaseOptions.builder().setModelAssetPath("face_landmarker.task").build())
+                .setRunningMode(RunningMode.LIVE_STREAM)
+                .setNumFaces(1)
+                .setMinFaceDetectionConfidence(0.55f)
+                .setMinFacePresenceConfidence(0.55f)
+                .setMinTrackingConfidence(0.55f)
+                .setResultListener { result, _ ->
+                    updateScreenMetrics()
+
+                    if (result.faceLandmarks().isEmpty()) {
+                        hideGazeDot()
+                        hasInitializedGaze = false
+                        blinkStartTime = 0L
+                        updateBadge("AI: Wajah belum terlihat")
+                        return@setResultListener
+                    }
+
+                    val flm = result.faceLandmarks()[0]
+
+                    // Titik tengah antara kedua mata (glabella / batang hidung atas [168]) & ujung hidung [1]
+                    // Kombinasi arah kepala + posisi relatif mata memberikan gerakan halus & stabil ke seluruh layar
+                    val eyeCenterX = (flm[33].x() + flm[263].x()) * 0.5f
+                    val eyeCenterY = (flm[33].y() + flm[263].y()) * 0.5f
+                    val noseTip = flm[1]
+
+                    // Hitung arah lirikan/kemiringan kepala relatif terhadap pusat wajah
+                    val faceWidth = dist(flm[234], flm[454]).coerceAtLeast(0.05f)
+                    val yawOffset = (noseTip.x() - eyeCenterX) / faceWidth
+                    val pitchOffset = (noseTip.y() - eyeCenterY) / faceWidth
+
+                    // Gabungkan posisi wajah di kamera + arah lirikan kepala (Mirror X untuk kamera depan)
+                    val rawNormX = (1f - eyeCenterX) - (yawOffset * 1.4f)
+                    val rawNormY = eyeCenterY + ((pitchOffset - 0.28f) * 1.8f)
+
+                    val targetX = (((rawNormX - 0.25f) / 0.50f).coerceIn(0f, 1f)) * screenWidth
+                    val targetY = (((rawNormY - 0.22f) / 0.52f).coerceIn(0f, 1f)) * screenHeight
+
+                    // Deteksi Rasio Buka Kelopak Mata (Eye Aspect Ratio - EAR)
+                    // Mata kiri: atas [159], bawah [145], sudut [33]-[133]
+                    // Mata kanan: atas [386], bawah [374], sudut [362]-[263]
+                    val leftEAR = dist(flm[159], flm[145]) / dist(flm[33], flm[133]).coerceAtLeast(0.01f)
+                    val rightEAR = dist(flm[386], flm[374]) / dist(flm[362], flm[263]).coerceAtLeast(0.01f)
+                    val avgEAR = (leftEAR + rightEAR) * 0.5f
+
+                    val isEyesClosed = avgEAR < 0.175f
+                    val now = System.currentTimeMillis()
+                    val acc = GestureAccessibilityService.instance
+
+                    if (!hasInitializedGaze) {
+                        gazeX = targetX
+                        gazeY = targetY
+                        hasInitializedGaze = true
+                    } else if (!isEyesClosed) {
+                        // Kunci posisi bidikan saat mata mulai menutup untuk klik agar tidak meleset
+                        val delta = hypot((targetX - gazeX).toDouble(), (targetY - gazeY).toDouble()).toFloat()
+                        val alpha = (delta / 150f).coerceIn(0.22f, 0.70f)
+                        gazeX += (targetX - gazeX) * alpha
+                        gazeY += (targetY - gazeY) * alpha
+                    }
+
+                    if (isEyesClosed) {
+                        if (blinkStartTime == 0L) {
+                            blinkStartTime = now
+                            hasClickedThisBlink = false
+                        }
+                        val closedDuration = now - blinkStartTime
+                        updateGazeDot(gazeX, gazeY, isClicking = closedDuration >= 550L)
+
+                        // Tahan kedipan >= 550ms untuk Klik (menghindari klik tak sengaja saat kedip normal)
+                        if (closedDuration >= 550L && !hasClickedThisBlink && now - lastActionTime > 600L) {
+                            hasClickedThisBlink = true
+                            lastActionTime = now
+                            updateBadge("Mata: KLIK!")
+                            acc?.tapAt(gazeX, gazeY)
+                        }
+                    } else {
+                        blinkStartTime = 0L
+                        hasClickedThisBlink = false
+                        updateGazeDot(gazeX, gazeY, isClicking = false)
+                        updateBadge("Mata: Aktif | Tangan: Siap")
+                    }
+                }
+                .build()
+            faceLandmarker = FaceLandmarker.createFromOptions(this, faceOptions)
         } catch (e: Exception) {
             updateBadge("Model Error: ${e.message}")
         }
     }
 
-    private fun showAndMoveCursor(x: Float, y: Float, isClicking: Boolean) {
+    private fun updateGazeDot(x: Float, y: Float, isClicking: Boolean) {
         mainHandler.post {
-            val view = cursorView ?: return@post
-            val params = cursorParams ?: return@post
+            val view = gazeDotView ?: return@post
+            val params = gazeDotParams ?: return@post
             view.visibility = View.VISIBLE
-            (view.background as? GradientDrawable)?.setColor(
-                if (isClicking) Color.parseColor("#EE22C55E") else Color.parseColor("#DD38BDF8")
-            )
-            params.x = (x - 24).toInt()
-            params.y = (y - 24).toInt()
+            (view.background as? GradientDrawable)?.apply {
+                setColor(if (isClicking) Color.parseColor("#CC22C55E") else Color.parseColor("#4438BDF8"))
+                setStroke(4, if (isClicking) Color.parseColor("#22C55E") else Color.parseColor("#38BDF8"))
+            }
+            params.x = (x - 18).toInt()
+            params.y = (y - 18).toInt()
             try {
                 windowManager?.updateViewLayout(view, params)
             } catch (_: Exception) {}
         }
     }
 
-    private fun hideCursor() {
+    private fun hideGazeDot() {
         mainHandler.post {
-            cursorView?.visibility = View.GONE
+            gazeDotView?.visibility = View.GONE
         }
     }
 
@@ -388,7 +419,6 @@ class HandTrackingService : Service(), LifecycleOwner {
     private fun processImage(imageProxy: ImageProxy) {
         try {
             val rawBitmap = imageProxy.toBitmap()
-            // Gunakan rotasi fisik layar secara real-time agar tetap tegak saat HP miring/landscape
             val rotation = getDeviceRotationDegrees()
             val finalBitmap = if (rotation != 0) {
                 val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
@@ -396,8 +426,12 @@ class HandTrackingService : Service(), LifecycleOwner {
             } else {
                 rawBitmap
             }
+            val timestamp = SystemClock.uptimeMillis()
             val mpImage = BitmapImageBuilder(finalBitmap).build()
-            handLandmarker?.detectAsync(mpImage, SystemClock.uptimeMillis())
+
+            // Jalankan deteksi wajah/mata dan deteksi 1-3 jari secara bersamaan
+            faceLandmarker?.detectAsync(mpImage, timestamp)
+            handLandmarker?.detectAsync(mpImage, timestamp)
         } catch (e: Exception) {
             updateBadge("Frame Error: ${e.message}")
         } finally {
@@ -410,10 +444,11 @@ class HandTrackingService : Service(), LifecycleOwner {
         isRunning = false
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         try {
-            if (cursorView != null) windowManager?.removeView(cursorView)
+            if (gazeDotView != null) windowManager?.removeView(gazeDotView)
             if (debugBadge != null) windowManager?.removeView(debugBadge)
         } catch (_: Exception) {}
         handLandmarker?.close()
+        faceLandmarker?.close()
         cameraExecutor.shutdown()
     }
 
