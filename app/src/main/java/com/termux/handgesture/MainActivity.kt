@@ -32,8 +32,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "Pemindai Tangan AI"
-            textSize = 24f
+            text = "Pemindai Tangan & Mata AI"
+            textSize = 22f
             setTextColor(Color.parseColor("#38BDF8"))
             gravity = Gravity.CENTER
         }
@@ -47,9 +47,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         val guideText = TextView(this).apply {
-            text = "Panduan Gestur:\n" +
-                   "• Cubit Buka : Gerakkan Kursor\n" +
-                   "• Cubit Tutup : Klik di Kursor\n" +
+            text = "Kontrol Mata & Wajah:\n" +
+                   "• Arahkan Pandangan : Gerakkan Bidikan\n" +
+                   "• Tahan Kedip (0.6 dtk) : Klik Aplikasi/Tombol\n\n" +
+                   "Kontrol Tangan:\n" +
                    "• 1 Jari : Scroll Bawah\n" +
                    "• 2 Jari : Scroll Atas\n" +
                    "• 3 Jari : Tombol Back"
@@ -60,7 +61,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val overlayBtn = Button(this).apply {
-            text = "1. Izin Kursor Melayang (Overlay)"
+            text = "1. Izin Bidikan Melayang (Overlay)"
             setOnClickListener {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -108,7 +109,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Pemindai Dinonaktifkan", Toast.LENGTH_SHORT).show()
         } else {
             if (!Settings.canDrawOverlays(this)) {
-                Toast.makeText(this, "Aktifkan dulu Izin Kursor Melayang!", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Aktifkan dulu Izin Overlay!", Toast.LENGTH_LONG).show()
                 return
             }
             if (GestureAccessibilityService.instance == null) {
@@ -116,7 +117,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             ContextCompat.startForegroundService(this, Intent(this, HandTrackingService::class.java))
-            Toast.makeText(this, "Pemindai Aktif!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Pemindai Tangan & Mata Aktif!", Toast.LENGTH_SHORT).show()
         }
         toggleBtn.postDelayed({ updateUI() }, 300)
     }
