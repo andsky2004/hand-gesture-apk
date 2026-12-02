@@ -16,6 +16,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
@@ -58,9 +59,7 @@ class HandTrackingService : Service(), LifecycleOwner {
     private var cursorY = 1200f
     private var hasInitializedCursor = false
 
-    // State stabilisasi gestur (debounce frame)
     private var wasPinchOpen = false
-    private var pinchCloseFrames = 0
     private var navGestureBuffer = ""
     private var navGestureFrames = 0
     private var lastActionTime = 0L
@@ -74,9 +73,7 @@ class HandTrackingService : Service(), LifecycleOwner {
         lifecycleRegistry = LifecycleRegistry(this)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
 
-        val metrics = resources.displayMetrics
-        screenWidth = metrics.widthPixels
-        screenHeight = metrics.heightPixels
+        updateScreenMetrics()
         cursorX = screenWidth / 2f
         cursorY = screenHeight / 2f
 
@@ -90,6 +87,25 @@ class HandTrackingService : Service(), LifecycleOwner {
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
         startCamera()
         return START_STICKY
+    }
+
+    // Membaca ukuran & orientasi layar secara dinamis (Portrait maupun Landscape)
+    private fun updateScreenMetrics() {
+        val metrics = resources.displayMetrics
+        screenWidth = metrics.widthPixels
+        screenHeight = metrics.heightPixels
+    }
+
+    private fun getDeviceRotationDegrees(): Int {
+        @Suppress("DEPRECATION")
+        val rotation = windowManager?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+        return when (rotation) {
+            Surface.ROTATION_0 -> 270
+            Surface.ROTATION_90 -> 0
+            Surface.ROTATION_180 -> 90
+            Surface.ROTATION_270 -> 180
+            else -> 270
+        }
     }
 
     private fun setupOverlays() {
@@ -118,7 +134,7 @@ class HandTrackingService : Service(), LifecycleOwner {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 24
-            y = 100
+            y = 80
         }
         windowManager?.addView(debugBadge, badgeParams)
 
@@ -175,7 +191,6 @@ class HandTrackingService : Service(), LifecycleOwner {
         return hypot((a.x() - b.x()).toDouble(), (a.y() - b.y()).toDouble()).toFloat()
     }
 
-    // Deteksi jari terbuka bebas rotasi (berdasarkan jarak radial dari pergelangan tangan)
     private fun isFingerExtended(
         wrist: NormalizedLandmark,
         mcp: NormalizedLandmark,
@@ -188,10 +203,9 @@ class HandTrackingService : Service(), LifecycleOwner {
         return tipToWrist > pipToWrist * 1.12f && tipToWrist > mcpToWrist * 1.35f
     }
 
-    // Memetakan zona nyaman kamera (15% - 85%) ke seluruh ujung layar (0% - 100%)
     private fun mapToScreen(normVal: Float, maxPixels: Int): Float {
-        val minBound = 0.15f
-        val maxBound = 0.85f
+        val minBound = 0.26f
+        val maxBound = 0.74f
         val clamped = normVal.coerceIn(minBound, maxBound)
         val normalized = (clamped - minBound) / (maxBound - minBound)
         return normalized * maxPixels
@@ -210,20 +224,20 @@ class HandTrackingService : Service(), LifecycleOwner {
                 .setMinHandPresenceConfidence(0.55f)
                 .setMinTrackingConfidence(0.55f)
                 .setResultListener { result, _ ->
+                    // Selalu perbarui dimensi layar agar langsung adaptif saat HP diputar menyamping
+                    updateScreenMetrics()
+
                     if (result.landmarks().isEmpty()) {
                         updateBadge("AI: Arahkan tangan ke kamera")
                         hideCursor()
                         wasPinchOpen = false
                         hasInitializedCursor = false
-                        pinchCloseFrames = 0
                         navGestureFrames = 0
                         return@setResultListener
                     }
 
                     val lm = result.landmarks()[0]
                     val wrist = lm[0]
-
-                    // Ukuran referensi telapak tangan (pergelangan ke pangkal jari tengah)
                     val palmSize = dist(wrist, lm[9]).coerceAtLeast(0.05f)
 
                     val indexOpen = isFingerExtended(wrist, lm[5], lm[6], lm[8])
@@ -231,58 +245,41 @@ class HandTrackingService : Service(), LifecycleOwner {
                     val ringOpen = isFingerExtended(wrist, lm[13], lm[14], lm[16])
                     val pinkyOpen = isFingerExtended(wrist, lm[17], lm[18], lm[20])
 
-                    // Rasio jarak cubit (ujung jempol [4] ke ujung telunjuk [8]) relatif terhadap telapak
                     val pinchRatio = dist(lm[4], lm[8]) / palmSize
-                    val thumbExtended = dist(lm[4], lm[5]) / palmSize > 0.48f
+                    val thumbExtended = dist(lm[4], lm[5]) / palmSize > 0.45f
 
                     val now = System.currentTimeMillis()
                     val acc = GestureAccessibilityService.instance
-
                     val threeFingersClosed = !middleOpen && !ringOpen && !pinkyOpen
 
-                    // MODE KURSOR & KLIK (Cubit Jempol + Telunjuk)
                     if (threeFingersClosed && indexOpen && (thumbExtended || wasPinchOpen)) {
                         navGestureFrames = 0
 
-                        // Titik tengah antara jempol dan telunjuk agar kursor tidak lompat saat mencubit
-                        val anchorX = if (wasPinchOpen && pinchRatio < 0.42f) {
-                            (lm[4].x() + lm[8].x()) * 0.5f
-                        } else {
-                            lm[8].x()
-                        }
-                        val anchorY = if (wasPinchOpen && pinchRatio < 0.42f) {
-                            (lm[4].y() + lm[8].y()) * 0.5f
-                        } else {
-                            lm[8].y()
-                        }
+                        val midX = (lm[4].x() + lm[8].x()) * 0.5f
+                        val midY = (lm[4].y() + lm[8].y()) * 0.5f
 
-                        // Mirror X karena kamera depan
-                        val targetX = mapToScreen(1f - anchorX, screenWidth)
-                        val targetY = mapToScreen(anchorY, screenHeight)
+                        val targetX = mapToScreen(1f - midX, screenWidth)
+                        val targetY = mapToScreen(midY, screenHeight)
 
                         if (!hasInitializedCursor) {
                             cursorX = targetX
                             cursorY = targetY
                             hasInitializedCursor = true
-                        } else {
-                            // Adaptive smoothing: lambat/stabil saat diam, cepat saat berpindah jauh
+                        } else if (pinchRatio >= 0.56f) {
                             val moveDelta = hypot((targetX - cursorX).toDouble(), (targetY - cursorY).toDouble()).toFloat()
-                            val alpha = (moveDelta / 220f).coerceIn(0.18f, 0.72f)
+                            val alpha = (moveDelta / 120f).coerceIn(0.38f, 0.85f)
                             cursorX += (targetX - cursorX) * alpha
                             cursorY += (targetY - cursorY) * alpha
                         }
 
-                        if (pinchRatio > 0.42f) {
+                        if (pinchRatio > 0.52f) {
                             wasPinchOpen = true
-                            pinchCloseFrames = 0
                             showAndMoveCursor(cursorX, cursorY, isClicking = false)
                             updateBadge("AI: Kursor (${cursorX.toInt()}, ${cursorY.toInt()})")
-                        } else if (wasPinchOpen && pinchRatio <= 0.34f) {
-                            pinchCloseFrames++
+                        } else if (wasPinchOpen && pinchRatio <= 0.40f) {
+                            wasPinchOpen = false
                             showAndMoveCursor(cursorX, cursorY, isClicking = true)
-                            if (pinchCloseFrames >= 2 && now - lastActionTime > 450L) {
-                                wasPinchOpen = false
-                                pinchCloseFrames = 0
+                            if (now - lastActionTime > 400L) {
                                 lastActionTime = now
                                 updateBadge("AI: KLIK!")
                                 acc?.tapAt(cursorX, cursorY)
@@ -292,11 +289,9 @@ class HandTrackingService : Service(), LifecycleOwner {
                     } else {
                         wasPinchOpen = false
                         hasInitializedCursor = false
-                        pinchCloseFrames = 0
                         hideCursor()
                     }
 
-                    // MODE NAVIGASI ( Butuh 3 frame konsisten agar 100% bebas salah deteksi )
                     val detectedGesture = when {
                         indexOpen && middleOpen && ringOpen && !pinkyOpen -> "BACK"
                         indexOpen && middleOpen && !ringOpen && !pinkyOpen -> "UP"
@@ -393,7 +388,8 @@ class HandTrackingService : Service(), LifecycleOwner {
     private fun processImage(imageProxy: ImageProxy) {
         try {
             val rawBitmap = imageProxy.toBitmap()
-            val rotation = imageProxy.imageInfo.rotationDegrees
+            // Gunakan rotasi fisik layar secara real-time agar tetap tegak saat HP miring/landscape
+            val rotation = getDeviceRotationDegrees()
             val finalBitmap = if (rotation != 0) {
                 val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
                 Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
