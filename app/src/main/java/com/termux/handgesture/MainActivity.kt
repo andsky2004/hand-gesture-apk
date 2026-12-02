@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(24, 24, 24, 40)
             setBackgroundColor(Color.parseColor("#1E293B"))
         }
+
         val accBtn = Button(this).apply {
             text = "1. Aktifkan Izin Aksesibilitas"
             setOnClickListener {
