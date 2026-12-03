@@ -67,6 +67,24 @@ class GestureAccessibilityService : AccessibilityService() {
         dispatchGesture(gesture, null, null)
     }
 
+    fun doubleTapCenter() {
+        val metrics = resources.displayMetrics
+        val x = metrics.widthPixels / 2f
+        val y = metrics.heightPixels / 2f
+
+        val path1 = Path().apply { moveTo(x, y) }
+        val path2 = Path().apply { moveTo(x + 2f, y + 2f) }
+
+        val stroke1 = GestureDescription.StrokeDescription(path1, 0L, 50L)
+        val stroke2 = GestureDescription.StrokeDescription(path2, 110L, 50L)
+
+        val gesture = GestureDescription.Builder()
+            .addStroke(stroke1)
+            .addStroke(stroke2)
+            .build()
+        dispatchGesture(gesture, null, null)
+    }
+
     fun performBack() {
         performGlobalAction(GLOBAL_ACTION_BACK)
     }
