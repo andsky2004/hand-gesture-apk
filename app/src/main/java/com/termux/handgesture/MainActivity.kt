@@ -46,19 +46,21 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 20, 0, 24)
         }
 
-        val guideText = TextView(this).apply {
+                val guideText = TextView(this).apply {
             text = "Panduan Gestur Tangan:\n" +
                    "• 1 Jari : Scroll Bawah\n" +
                    "• 2 Jari : Scroll Atas\n" +
                    "• 3 Jari : Tombol Back\n" +
                    "• 4 Jari : Swipe Kiri\n" +
                    "• 5 Jari : Swipe Kanan\n" +
-                   "• Cubit (0,5 dtk) : Klik / Pause"
+                   "• Jari OK 👌 (0,5 dtk) : Klik / Pause\n" +
+                   "• Jempol 👍 (0,4 dtk) : Double Tap Like"
             textSize = 14f
             setTextColor(Color.WHITE)
             setPadding(24, 24, 24, 32)
             setBackgroundColor(Color.parseColor("#1E293B"))
         }
+
 
         val overlayBtn = Button(this).apply {
             text = "1. Izin Indikator Status (Overlay)"
