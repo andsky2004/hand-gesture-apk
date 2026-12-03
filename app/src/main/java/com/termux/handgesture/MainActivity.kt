@@ -32,8 +32,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "Pemindai Tangan & Mata AI"
-            textSize = 22f
+            text = "Pemindai Tangan AI"
+            textSize = 24f
             setTextColor(Color.parseColor("#38BDF8"))
             gravity = Gravity.CENTER
         }
@@ -47,13 +47,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         val guideText = TextView(this).apply {
-            text = "Kontrol Mata & Wajah:\n" +
-                   "• Arahkan Pandangan : Gerakkan Bidikan\n" +
-                   "• Tahan Kedip (0.6 dtk) : Klik Aplikasi/Tombol\n\n" +
-                   "Kontrol Tangan:\n" +
+            text = "Panduan Gestur Tangan:\n" +
                    "• 1 Jari : Scroll Bawah\n" +
                    "• 2 Jari : Scroll Atas\n" +
-                   "• 3 Jari : Tombol Back"
+                   "• 3 Jari : Tombol Back\n" +
+                   "• 4 Jari : Swipe Kiri\n" +
+                   "• 5 Jari : Swipe Kanan\n" +
+                   "• Cubit (0,5 dtk) : Klik / Pause"
             textSize = 14f
             setTextColor(Color.WHITE)
             setPadding(24, 24, 24, 32)
@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val overlayBtn = Button(this).apply {
-            text = "1. Izin Bidikan Melayang (Overlay)"
+            text = "1. Izin Indikator Status (Overlay)"
             setOnClickListener {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -117,7 +117,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             ContextCompat.startForegroundService(this, Intent(this, HandTrackingService::class.java))
-            Toast.makeText(this, "Pemindai Tangan & Mata Aktif!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Pemindai Tangan Aktif!", Toast.LENGTH_SHORT).show()
         }
         toggleBtn.postDelayed({ updateUI() }, 300)
     }
