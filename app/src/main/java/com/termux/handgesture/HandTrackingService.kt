@@ -51,6 +51,10 @@ class HandTrackingService : Service(), LifecycleOwner {
 
     private var okStartTime = 0L
     private var hasTriggeredOk = false
+
+    private var thumbStartTime = 0L
+    private var hasTriggeredThumb = false
+
     private var navGestureBuffer = ""
     private var navGestureFrames = 0
     private var lastActionTime = 0L
@@ -137,7 +141,7 @@ class HandTrackingService : Service(), LifecycleOwner {
         }
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("Pemindai Tangan AI Aktif")
-            .setContentText("1-5 Jari: Navigasi | OK 👌 0,5 dtk: Klik/Pause")
+            .setContentText("1-5 Jari | OK 👌: Pause | Jempol 👍: Double Tap Like")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .build()
         startForeground(1, notification)
@@ -176,6 +180,8 @@ class HandTrackingService : Service(), LifecycleOwner {
                         updateBadge("AI: Arahkan tangan ke kamera")
                         okStartTime = 0L
                         hasTriggeredOk = false
+                        thumbStartTime = 0L
+                        hasTriggeredThumb = false
                         navGestureFrames = 0
                         return@setResultListener
                     }
@@ -190,15 +196,20 @@ class HandTrackingService : Service(), LifecycleOwner {
                     val pinkyOpen = isFingerExtended(wrist, lm[17], lm[18], lm[20])
 
                     val thumbOpen = dist(lm[4], lm[13]) / palmSize > 0.72f
+                    val thumbExtendedOut = dist(lm[4], lm[5]) / palmSize > 0.62f && dist(lm[4], wrist) > dist(lm[2], wrist) * 1.15f
+
                     val okCircleRatio = dist(lm[4], lm[8]) / palmSize
                     val isOkGesture = okCircleRatio < 0.36f && middleOpen && ringOpen && pinkyOpen
+                    val isThumbsUp = !indexOpen && !middleOpen && !ringOpen && !pinkyOpen && thumbExtendedOut
 
                     val now = System.currentTimeMillis()
                     val acc = GestureAccessibilityService.instance
 
-                    // 1. GESTUR JARI OK 👌 (Tahan 0,5 detik -> Klik / Pause)
+                    // 1. GESTUR JARI OK 👌 (Tahan 0,5 detik -> Klik / Pause 1x)
                     if (isOkGesture) {
                         navGestureFrames = 0
+                        thumbStartTime = 0L
+                        hasTriggeredThumb = false
                         if (okStartTime == 0L) {
                             okStartTime = now
                             hasTriggeredOk = false
@@ -218,7 +229,29 @@ class HandTrackingService : Service(), LifecycleOwner {
                         hasTriggeredOk = false
                     }
 
-                    // 2. GESTUR NAVIGASI 1 - 5 JARI
+                    // 2. GESTUR JEMPOL SAJA 👍 (Tahan 0,4 detik -> Double Tap / Like ❤️)
+                    if (isThumbsUp) {
+                        navGestureFrames = 0
+                        if (thumbStartTime == 0L) {
+                            thumbStartTime = now
+                            hasTriggeredThumb = false
+                        }
+                        val holdDuration = now - thumbStartTime
+                        if (holdDuration >= 400L && !hasTriggeredThumb && now - lastActionTime > 700L) {
+                            hasTriggeredThumb = true
+                            lastActionTime = now
+                            updateBadge("AI: Jempol 👍 -> DOUBLE TAP LIKE ❤️")
+                            acc?.doubleTapCenter()
+                        } else if (!hasTriggeredThumb) {
+                            updateBadge("AI: Tahan Jempol 👍...")
+                        }
+                        return@setResultListener
+                    } else {
+                        thumbStartTime = 0L
+                        hasTriggeredThumb = false
+                    }
+
+                    // 3. GESTUR NAVIGASI 1 - 5 JARI
                     val detectedGesture = when {
                         indexOpen && middleOpen && ringOpen && pinkyOpen && thumbOpen -> "SWIPE_RIGHT"
                         indexOpen && middleOpen && ringOpen && pinkyOpen && !thumbOpen -> "SWIPE_LEFT"
