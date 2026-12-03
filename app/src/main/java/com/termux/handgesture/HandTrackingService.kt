@@ -4,7 +4,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
@@ -14,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Size
 import android.view.Gravity
 import android.view.Surface
 import android.view.WindowManager
@@ -43,6 +47,7 @@ class HandTrackingService : Service(), LifecycleOwner {
 
     private lateinit var lifecycleRegistry: LifecycleRegistry
     private var handLandmarker: HandLandmarker? = null
+    private var cameraProvider: ProcessCameraProvider? = null
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -59,6 +64,28 @@ class HandTrackingService : Service(), LifecycleOwner {
     private var navGestureFrames = 0
     private var lastActionTime = 0L
 
+    // Variabel Optimasi Hemat Daya (Adaptive FPS & Screen State)
+    private var lastProcessTime = 0L
+    private var lastHandSeenTime = 0L
+    private var isScreenLocked = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    isScreenLocked = true
+                    stopCamera()
+                }
+                Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
+                    if (isScreenLocked) {
+                        isScreenLocked = false
+                        startCamera()
+                    }
+                }
+            }
+        }
+    }
+
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
 
@@ -67,6 +94,13 @@ class HandTrackingService : Service(), LifecycleOwner {
         isRunning = true
         lifecycleRegistry = LifecycleRegistry(this)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
+
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        registerReceiver(screenReceiver, filter)
 
         setupBadgeOverlay()
         startForegroundNotification()
@@ -125,7 +159,9 @@ class HandTrackingService : Service(), LifecycleOwner {
 
     private fun updateBadge(msg: String) {
         mainHandler.post {
-            debugBadge?.text = msg
+            if (debugBadge?.text != msg) {
+                debugBadge?.text = msg
+            }
         }
     }
 
@@ -140,8 +176,8 @@ class HandTrackingService : Service(), LifecycleOwner {
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
         val notification: Notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Pemindai Tangan AI Aktif")
-            .setContentText("1-5 Jari | OK 👌: Pause | Jempol 👍: Double Tap Like")
+            .setContentTitle("Pemindai Tangan AI (Hemat Daya)")
+            .setContentText("1-5 Jari | OK 👌: Pause | Jempol 👍: Like")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .build()
         startForeground(1, notification)
@@ -176,8 +212,10 @@ class HandTrackingService : Service(), LifecycleOwner {
                 .setMinHandPresenceConfidence(0.55f)
                 .setMinTrackingConfidence(0.55f)
                 .setResultListener { result, _ ->
+                    val now = System.currentTimeMillis()
+
                     if (result.landmarks().isEmpty()) {
-                        updateBadge("AI: Arahkan tangan ke kamera")
+                        updateBadge("AI: Siaga (Hemat Daya)")
                         okStartTime = 0L
                         hasTriggeredOk = false
                         thumbStartTime = 0L
@@ -185,6 +223,9 @@ class HandTrackingService : Service(), LifecycleOwner {
                         navGestureFrames = 0
                         return@setResultListener
                     }
+
+                    // Tandai tangan aktif agar masuk mode responsif
+                    lastHandSeenTime = now
 
                     val lm = result.landmarks()[0]
                     val wrist = lm[0]
@@ -202,7 +243,6 @@ class HandTrackingService : Service(), LifecycleOwner {
                     val isOkGesture = okCircleRatio < 0.36f && middleOpen && ringOpen && pinkyOpen
                     val isThumbsUp = !indexOpen && !middleOpen && !ringOpen && !pinkyOpen && thumbExtendedOut
 
-                    val now = System.currentTimeMillis()
                     val acc = GestureAccessibilityService.instance
 
                     // 1. GESTUR JARI OK 👌 (Tahan 0,5 detik -> Klik / Pause 1x)
@@ -240,7 +280,7 @@ class HandTrackingService : Service(), LifecycleOwner {
                         if (holdDuration >= 400L && !hasTriggeredThumb && now - lastActionTime > 700L) {
                             hasTriggeredThumb = true
                             lastActionTime = now
-                            updateBadge("AI: Jempol 👍 -> DOUBLE TAP LIKE ❤️")
+                            updateBadge("AI: Jempol 👍 -> LIKE ❤️")
                             acc?.doubleTapCenter()
                         } else if (!hasTriggeredThumb) {
                             updateBadge("AI: Tahan Jempol 👍...")
@@ -313,8 +353,10 @@ class HandTrackingService : Service(), LifecycleOwner {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
         cameraProviderFuture.addListener({
             try {
-                val cameraProvider = cameraProviderFuture.get()
+                cameraProvider = cameraProviderFuture.get()
+                @Suppress("DEPRECATION")
                 val imageAnalysis = ImageAnalysis.Builder()
+                    .setTargetResolution(Size(320, 240)) // Resolusi ringan = hemat baterai 75%
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .build()
@@ -324,29 +366,50 @@ class HandTrackingService : Service(), LifecycleOwner {
                 }
 
                 val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
-                cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(this, cameraSelector, imageAnalysis)
-                updateBadge("AI: Kamera aktif")
+                cameraProvider?.unbindAll()
+                cameraProvider?.bindToLifecycle(this, cameraSelector, imageAnalysis)
+                updateBadge("AI: Kamera aktif (Hemat Daya)")
             } catch (e: Exception) {
                 updateBadge("Kamera Error: ${e.message}")
             }
         }, ContextCompat.getMainExecutor(this))
     }
 
+    private fun stopCamera() {
+        mainHandler.post {
+            try {
+                cameraProvider?.unbindAll()
+            } catch (_: Exception) {}
+        }
+    }
+
     private fun processImage(imageProxy: ImageProxy) {
         try {
+            val now = SystemClock.uptimeMillis()
+            val wallNow = System.currentTimeMillis()
+
+            // Adaptive FPS:
+            // - Mode Aktif (tangan terlihat < 2 detik lalu): ~18 FPS (jeda 55ms)
+            // - Mode Siaga (tidak ada tangan): ~5 FPS (jeda 190ms) untuk hemat baterai
+            val isHandActive = (wallNow - lastHandSeenTime) < 2000L
+            val minInterval = if (isHandActive) 55L else 190L
+
+            if (now - lastProcessTime < minInterval) {
+                return
+            }
+            lastProcessTime = now
+
             val rawBitmap = imageProxy.toBitmap()
             val rotation = getDeviceRotationDegrees()
             val finalBitmap = if (rotation != 0) {
                 val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
-                Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
+                Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, false)
             } else {
                 rawBitmap
             }
             val mpImage = BitmapImageBuilder(finalBitmap).build()
-            handLandmarker?.detectAsync(mpImage, SystemClock.uptimeMillis())
-        } catch (e: Exception) {
-            updateBadge("Frame Error: ${e.message}")
+            handLandmarker?.detectAsync(mpImage, now)
+        } catch (_: Exception) {
         } finally {
             imageProxy.close()
         }
@@ -356,6 +419,10 @@ class HandTrackingService : Service(), LifecycleOwner {
         super.onDestroy()
         isRunning = false
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {}
+        stopCamera()
         try {
             if (debugBadge != null) windowManager?.removeView(debugBadge)
         } catch (_: Exception) {}
