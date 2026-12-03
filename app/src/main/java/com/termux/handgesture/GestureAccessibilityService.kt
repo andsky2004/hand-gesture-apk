@@ -41,6 +41,29 @@ class GestureAccessibilityService : AccessibilityService() {
         dispatchSwipe(x, startY, x, endY, 220L)
     }
 
+    fun swipeLeft() {
+        val metrics = resources.displayMetrics
+        val y = metrics.heightPixels / 2f
+        val startX = metrics.widthPixels * 0.80f
+        val endX = metrics.widthPixels * 0.20f
+        dispatchSwipe(startX, y, endX, y, 220L)
+    }
+
+    fun swipeRight() {
+        val metrics = resources.displayMetrics
+        val y = metrics.heightPixels / 2f
+        val startX = metrics.widthPixels * 0.20f
+        val endX = metrics.widthPixels * 0.80f
+        dispatchSwipe(startX, y, endX, y, 220L)
+    }
+
+    fun tapCenter() {
+        val metrics = resources.displayMetrics
+        val x = metrics.widthPixels / 2f
+        val y = metrics.heightPixels / 2f
+        tapAt(x, y)
+    }
+
     fun tapAt(x: Float, y: Float) {
         val path = Path().apply {
             moveTo(x, y)
