@@ -9,8 +9,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -18,7 +16,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.Surface
-import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.camera.core.CameraSelector
@@ -51,8 +48,6 @@ class HandTrackingService : Service(), LifecycleOwner {
 
     private var windowManager: WindowManager? = null
     private var debugBadge: TextView? = null
-    private var focusBoxView: View? = null
-    private var focusBoxParams: WindowManager.LayoutParams? = null
 
     private var okStartTime = 0L
     private var hasTriggeredOk = false
@@ -69,7 +64,7 @@ class HandTrackingService : Service(), LifecycleOwner {
         lifecycleRegistry = LifecycleRegistry(this)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
 
-        setupOverlays()
+        setupBadgeOverlay()
         startForegroundNotification()
         setupHandLandmarker()
     }
@@ -93,7 +88,7 @@ class HandTrackingService : Service(), LifecycleOwner {
         }
     }
 
-    private fun setupOverlays() {
+    private fun setupBadgeOverlay() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -122,50 +117,6 @@ class HandTrackingService : Service(), LifecycleOwner {
             y = 80
         }
         windowManager?.addView(debugBadge, badgeParams)
-
-        // Kotak Fokus Aplikasi (Bingkai Biru Terang)
-        focusBoxView = View(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 28f
-                setColor(Color.parseColor("#3338BDF8"))
-                setStroke(8, Color.parseColor("#38BDF8"))
-            }
-            visibility = View.GONE
-        }
-        focusBoxParams = WindowManager.LayoutParams(
-            120,
-            120,
-            overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 0
-            y = 0
-        }
-        windowManager?.addView(focusBoxView, focusBoxParams)
-    }
-
-    private fun updateFocusBox(rect: Rect?) {
-        mainHandler.post {
-            val view = focusBoxView ?: return@post
-            val params = focusBoxParams ?: return@post
-            if (rect == null || rect.width() <= 0 || rect.height() <= 0) {
-                view.visibility = View.GONE
-                return@post
-            }
-            view.visibility = View.VISIBLE
-            params.x = rect.left
-            params.y = rect.top
-            params.width = rect.width()
-            params.height = rect.height()
-            try {
-                windowManager?.updateViewLayout(view, params)
-            } catch (_: Exception) {}
-        }
     }
 
     private fun updateBadge(msg: String) {
@@ -186,7 +137,7 @@ class HandTrackingService : Service(), LifecycleOwner {
         }
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("Pemindai Tangan AI Aktif")
-            .setContentText("4/5 Jari: Pilih Aplikasi | OK 👌: Buka / Klik")
+            .setContentText("1-5 Jari: Navigasi | OK 👌 0,5 dtk: Klik/Pause")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .build()
         startForeground(1, notification)
@@ -208,17 +159,6 @@ class HandTrackingService : Service(), LifecycleOwner {
         return tipToWrist > pipToWrist * 1.12f && tipToWrist > mcpToWrist * 1.35f
     }
 
-    private fun isOnHomeScreen(acc: GestureAccessibilityService?): Boolean {
-        val root = acc?.rootInActiveWindow ?: return false
-        val pkg = root.packageName?.toString()?.lowercase() ?: return false
-        // Mengenali Xperia Home (com.sonymobile.home) dan semua launcher Android
-        return pkg.contains("home") ||
-            pkg.contains("launcher") ||
-            pkg.contains("xperia") ||
-            pkg.contains("trebuchet") ||
-            pkg.contains("nexuslauncher")
-    }
-
     private fun setupHandLandmarker() {
         try {
             val baseOptions = BaseOptions.builder()
@@ -232,11 +172,6 @@ class HandTrackingService : Service(), LifecycleOwner {
                 .setMinHandPresenceConfidence(0.55f)
                 .setMinTrackingConfidence(0.55f)
                 .setResultListener { result, _ ->
-                    val acc = GestureAccessibilityService.instance
-                    if (acc != null && acc.onFocusBoxChanged == null) {
-                        acc.onFocusBoxChanged = { rect -> updateFocusBox(rect) }
-                    }
-
                     if (result.landmarks().isEmpty()) {
                         updateBadge("AI: Arahkan tangan ke kamera")
                         okStartTime = 0L
@@ -259,9 +194,9 @@ class HandTrackingService : Service(), LifecycleOwner {
                     val isOkGesture = okCircleRatio < 0.36f && middleOpen && ringOpen && pinkyOpen
 
                     val now = System.currentTimeMillis()
-                    val onHome = isOnHomeScreen(acc)
+                    val acc = GestureAccessibilityService.instance
 
-                    // 1. GESTUR JARI OK 👌 (Tahan 0,5 detik -> Buka Aplikasi / Klik)
+                    // 1. GESTUR JARI OK 👌 (Tahan 0,5 detik -> Klik / Pause)
                     if (isOkGesture) {
                         navGestureFrames = 0
                         if (okStartTime == 0L) {
@@ -269,11 +204,11 @@ class HandTrackingService : Service(), LifecycleOwner {
                             hasTriggeredOk = false
                         }
                         val holdDuration = now - okStartTime
-                        if (holdDuration >= 500L && !hasTriggeredOk && now - lastActionTime > 650L) {
+                        if (holdDuration >= 500L && !hasTriggeredOk && now - lastActionTime > 600L) {
                             hasTriggeredOk = true
                             lastActionTime = now
-                            updateBadge("AI: OK 👌 -> BUKA / KLIK")
-                            acc?.clickFocusedOrCenter()
+                            updateBadge("AI: OK 👌 -> KLIK / PAUSE")
+                            acc?.tapCenter()
                         } else if (!hasTriggeredOk) {
                             updateBadge("AI: Tahan OK 👌...")
                         }
@@ -285,18 +220,18 @@ class HandTrackingService : Service(), LifecycleOwner {
 
                     // 2. GESTUR NAVIGASI 1 - 5 JARI
                     val detectedGesture = when {
-                        indexOpen && middleOpen && ringOpen && pinkyOpen && thumbOpen -> "FIVE"
-                        indexOpen && middleOpen && ringOpen && pinkyOpen && !thumbOpen -> "FOUR"
-                        indexOpen && middleOpen && ringOpen && !pinkyOpen -> "THREE"
-                        indexOpen && middleOpen && !ringOpen && !pinkyOpen -> "TWO"
-                        indexOpen && !middleOpen && !ringOpen && !pinkyOpen -> "ONE"
+                        indexOpen && middleOpen && ringOpen && pinkyOpen && thumbOpen -> "SWIPE_RIGHT"
+                        indexOpen && middleOpen && ringOpen && pinkyOpen && !thumbOpen -> "SWIPE_LEFT"
+                        indexOpen && middleOpen && ringOpen && !pinkyOpen -> "BACK"
+                        indexOpen && middleOpen && !ringOpen && !pinkyOpen -> "SCROLL_UP"
+                        indexOpen && !middleOpen && !ringOpen && !pinkyOpen -> "SCROLL_DOWN"
                         else -> ""
                     }
 
                     if (detectedGesture.isEmpty()) {
                         navGestureBuffer = ""
                         navGestureFrames = 0
-                        updateBadge(if (onHome) "Beranda: 4/5 Jari Pilih | OK Buka" else "AI: Tangan siap")
+                        updateBadge("AI: Tangan siap")
                         return@setResultListener
                     }
 
@@ -307,37 +242,27 @@ class HandTrackingService : Service(), LifecycleOwner {
                         navGestureFrames = 1
                     }
 
-                    if (navGestureFrames >= 3 && now - lastActionTime > 700L) {
+                    if (navGestureFrames >= 3 && now - lastActionTime > 850L) {
                         lastActionTime = now
                         navGestureFrames = 0
                         when (detectedGesture) {
-                            "FIVE" -> {
-                                if (onHome) {
-                                    updateBadge("Beranda: Kotak Maju ->")
-                                    acc?.moveFocusNext()
-                                } else {
-                                    updateBadge("AI: 5 Jari -> SWIPE KANAN")
-                                    acc?.swipeRight()
-                                }
+                            "SWIPE_RIGHT" -> {
+                                updateBadge("AI: 5 Jari -> SWIPE KANAN")
+                                acc?.swipeRight()
                             }
-                            "FOUR" -> {
-                                if (onHome) {
-                                    updateBadge("Beranda: <- Kotak Mundur")
-                                    acc?.moveFocusPrev()
-                                } else {
-                                    updateBadge("AI: 4 Jari -> SWIPE KIRI")
-                                    acc?.swipeLeft()
-                                }
+                            "SWIPE_LEFT" -> {
+                                updateBadge("AI: 4 Jari -> SWIPE KIRI")
+                                acc?.swipeLeft()
                             }
-                            "THREE" -> {
+                            "BACK" -> {
                                 updateBadge("AI: 3 Jari -> BACK")
                                 acc?.performBack()
                             }
-                            "TWO" -> {
+                            "SCROLL_UP" -> {
                                 updateBadge("AI: 2 Jari -> SCROLL ATAS")
                                 acc?.scrollUp()
                             }
-                            "ONE" -> {
+                            "SCROLL_DOWN" -> {
                                 updateBadge("AI: 1 Jari -> SCROLL BAWAH")
                                 acc?.scrollDown()
                             }
@@ -400,7 +325,6 @@ class HandTrackingService : Service(), LifecycleOwner {
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         try {
             if (debugBadge != null) windowManager?.removeView(debugBadge)
-            if (focusBoxView != null) windowManager?.removeView(focusBoxView)
         } catch (_: Exception) {}
         handLandmarker?.close()
         cameraExecutor.shutdown()
